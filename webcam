@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Invoice Capture</title>
+  <script src="https://unpkg.com/tesseract.js@4.0.2/dist/tesseract.min.js"></script>
+</head>
+<body>
+  <h1>Invoice Capture</h1>
+  <video id="video" autoplay></video><br>
+  <button id="capture">Capture</button>
+  <canvas id="canvas" style="display:none;"></canvas>
+  <pre id="output"></pre>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const output = document.getElementById('output');
+
+    // Start webcam
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => { video.srcObject = stream; });
+
+    document.getElementById('capture').addEventListener('click', async () => {
+      const ctx = canvas.getContext('2d');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0);
+
+      output.textContent = "Processing...";
+      const { data: { text } } = await Tesseract.recognize(canvas, 'eng');
+      output.textContent = text;
+
+      // Simple regex parsing (adjust to your invoice format)
+      const quantity = text.match(/Quantity\s*:\s*(\d+)/i)?.[1] || "";
+      const description = text.match(/Description\s*:\s*(.+)/i)?.[1] || "";
+      const unitPrice = text.match(/Unit Price\s*:\s*([\d.]+)/i)?.[1] || "";
+      const amount = text.match(/Amount\s*:\s*([\d.]+)/i)?.[1] || "";
+
+      // Send to Google Sheets
+      fetch("https://script.google.com/u/0/home/projects/1LaMEGx5Ns7RSYVIRqjXxHCEHzZj95lOwKEQpWIkobG89B-f5uWCIXCOK/edit", {
+        method: "POST",
+        contentType: "application/json",
+        body: JSON.stringify({
+          quantity,
+          description,
+          unitPrice,
+          amount,
+          rawText: text
+        })
+      });
+    });
+  </script>
+</body>
+</html>
