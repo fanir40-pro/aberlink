@@ -4,42 +4,46 @@
   <title>Invoice Capture</title>
   <script src="https://unpkg.com/tesseract.js@4.0.2/dist/tesseract.min.js"></script>
 </head>
-<body>
-  <h1>Invoice Capture</h1>
-  <video id="video" autoplay></video><br>
-  <button id="capture">Capture</button>
+<body style="font-family: Arial; text-align: center;">
+  <h1>Invoice Capture System</h1>
+  <video id="video" autoplay playsinline width="640" height="480"></video><br><br>
+  <button id="capture" style="padding:10px 20px; font-size:16px;">Capture & Send</button>
+  <p id="status"></p>
   <canvas id="canvas" style="display:none;"></canvas>
-  <pre id="output"></pre>
 
   <script>
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
-    const output = document.getElementById('output');
+    const statusText = document.getElementById('status');
 
     // Start webcam
     navigator.mediaDevices.getUserMedia({ video: true })
-      .then(stream => { video.srcObject = stream; });
+      .then(stream => { video.srcObject = stream; })
+      .catch(err => { alert("Webcam error: " + err); });
 
     document.getElementById('capture').addEventListener('click', async () => {
+      statusText.textContent = "Capturing and processing...";
+
+      // Draw video to canvas
       const ctx = canvas.getContext('2d');
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       ctx.drawImage(video, 0, 0);
 
-      output.textContent = "Processing...";
+      // OCR with Tesseract.js
       const { data: { text } } = await Tesseract.recognize(canvas, 'eng');
-      output.textContent = text;
+      statusText.textContent = "OCR complete, sending to Google Sheets...";
 
-      // Simple regex parsing (adjust to your invoice format)
-      const quantity = text.match(/Quantity\s*:\s*(\d+)/i)?.[1] || "";
-      const description = text.match(/Description\s*:\s*(.+)/i)?.[1] || "";
-      const unitPrice = text.match(/Unit Price\s*:\s*([\d.]+)/i)?.[1] || "";
-      const amount = text.match(/Amount\s*:\s*([\d.]+)/i)?.[1] || "";
+      // Extract fields (edit regex if needed for your invoice layout)
+      const quantity = text.match(/Quantity\s*[:\-]?\s*(\d+)/i)?.[1] || "";
+      const description = text.match(/Description\s*[:\-]?\s*(.+)/i)?.[1] || "";
+      const unitPrice = text.match(/Unit\s*Price\s*[:\-]?\s*([\d.,]+)/i)?.[1] || "";
+      const amount = text.match(/Amount\s*[:\-]?\s*([\d.,]+)/i)?.[1] || "";
 
       // Send to Google Sheets
-      fetch("https://script.google.com/u/0/home/projects/1LaMEGx5Ns7RSYVIRqjXxHCEHzZj95lOwKEQpWIkobG89B-f5uWCIXCOK/edit", {
+      fetch("PASTE_YOUR_WEB_APP_URL_HERE", {
         method: "POST",
-        contentType: "application/json",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           quantity,
           description,
@@ -47,6 +51,10 @@
           amount,
           rawText: text
         })
+      }).then(res => {
+        statusText.textContent = "Data sent successfully!";
+      }).catch(err => {
+        statusText.textContent = "Error sending data: " + err;
       });
     });
   </script>
